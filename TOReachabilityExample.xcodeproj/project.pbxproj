@@ -24,7 +24,6 @@
 		22269A3D2A0F779100104EC0 /* TOReachability.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6C02A0F44C1006ADBCA /* TOReachability.framework */; };
 		22269A3E2A0F779100104EC0 /* TOReachability.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6C02A0F44C1006ADBCA /* TOReachability.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		2250F87F2236C8150074BD3A /* CHANGELOG.md in Resources */ = {isa = PBXBuildFile; fileRef = 2250F87E2236C8150074BD3A /* CHANGELOG.md */; };
-		2250F8952236D2920074BD3A /* TOReachability.m in Sources */ = {isa = PBXBuildFile; fileRef = 2250F8932236D2920074BD3A /* TOReachability.m */; };
 		2258DEC7223013BB00298AF0 /* ReachabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2258DEC6223013BB00298AF0 /* ReachabilityTests.swift */; };
 		22A3D6C62A0F44C1006ADBCA /* TOReachability.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6C02A0F44C1006ADBCA /* TOReachability.framework */; };
 		22A3D6C72A0F44C1006ADBCA /* TOReachability.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6C02A0F44C1006ADBCA /* TOReachability.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -405,7 +404,6 @@
 				221B1F042221575400975533 /* ViewController.m in Sources */,
 				2200B7CA222C18A900E1BE78 /* CollectionViewCell.m in Sources */,
 				221B1F0F2221575500975533 /* main.m in Sources */,
-				2250F8952236D2920074BD3A /* TOReachability.m in Sources */,
 				221B1F012221575400975533 /* AppDelegate.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
