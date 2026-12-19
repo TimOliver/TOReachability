@@ -51,10 +51,8 @@
         };
 
 #if TARGET_OS_IOS
-        if (@available(iOS 11.0, *)) {
-            self.navigationController.navigationBar.largeTitleTextAttributes = nil;
-            self.navigationController.navigationBar.layoutMargins = self.navigationController.view.layoutMargins;
-        }
+        self.navigationController.navigationBar.largeTitleTextAttributes = nil;
+        self.navigationController.navigationBar.layoutMargins = self.navigationController.view.layoutMargins;
 #endif
     } else { // On iPad/tvOS, center the cells in the middle of the screen
         BOOL isTV = self.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomTV;
@@ -81,11 +79,6 @@
         insets.right = padding;
         self.navigationController.navigationBar.layoutMargins = insets;
     }
-}
-
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-    [self _updateCellsAnimated:NO];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -150,14 +143,14 @@
     return cell;
 }
 
-#pragma - Private Methods -
+#pragma mark - Private Methods -
 
 - (void)_updateTintingWithCell:(CollectionViewCell *)cell highlighted:(BOOL)highlighted {
-    BOOL isDarkMode = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-    UIColor *unhilightedColor = isDarkMode ? UIColor.whiteColor : UIColor.blackColor;
+    // The label color adapts to light and dark mode by itself
+    UIColor *unhighlightedColor = UIColor.labelColor;
 
-    cell.titleLabel.textColor = highlighted ? UIColor.whiteColor : unhilightedColor;
-    cell.imageView.tintColor = highlighted ? UIColor.whiteColor : unhilightedColor;
+    cell.titleLabel.textColor = highlighted ? UIColor.whiteColor : unhighlightedColor;
+    cell.imageView.tintColor = highlighted ? UIColor.whiteColor : unhighlightedColor;
 }
 
 - (void)_updateCellsAnimated:(BOOL)animated {
