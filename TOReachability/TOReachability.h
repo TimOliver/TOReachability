@@ -44,7 +44,8 @@ extern NSString *TOReachabilityStatusChangedNotification NS_SWIFT_NAME(Reachabil
 /// Called whenever the reachability status of the device changes.
 /// - Parameters:
 ///   - reachability: The reachability object that detected the change.
-///   - newStatus: The new netwotk status that the device changed to.
+///   - status: The new network status that the device changed to.
+///   - fromStatus: The network status the device was previously in.
 - (void)reachability:(TOReachability *)reachability
    didChangeStatusTo:(TOReachabilityStatus)status
           fromStatus:(TOReachabilityStatus)fromStatus NS_SWIFT_NAME(reachability(_:didChangeTo:from:));
@@ -63,7 +64,7 @@ NS_SWIFT_NAME(Reachability)
 /// A convenience property for checking there is an active internet connection (regardless of cellular or local connectivity)
 @property (nonatomic, readonly) BOOL reachable NS_SWIFT_NAME(isReachable);
 
-/// A convenience property for checking there is an active local connection (ie, only a WiFi or Ethernet connection)
+/// A convenience property for checking there is an active local connection (ie, a WiFi or Ethernet connection)
 @property (nonatomic, readonly) BOOL reachableOnLocalNetwork NS_SWIFT_NAME(isReachableOnLocalNetwork);
 
 /// The original, misspelled Swift name for `isReachableOnLocalNetwork`, kept so existing code still compiles.
