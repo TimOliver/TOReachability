@@ -1,15 +1,59 @@
 name: CI
 
-on: [push]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
-
+  test:
     runs-on: macos-latest
 
     steps:
-    - uses: actions/checkout@v1
-    - name: Run a one-line script
-      run: '(curl -s -L https://tim.dev/install_ios_oss_ci | bash -s arg1 arg2) && bundle exec fastlane test'
-      env:
-        TEST_SCHEME: "TOReachabilityTests"
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Pick an iPhone simulator
+        # Use the newest iPhone available on the runner, so the workflow doesn't break when images change
+        run: |
+          SIMULATOR_ID=$(xcrun simctl list devices available --json | python3 -c '
+          import json, re, sys
+          phones = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              match = re.fullmatch(r".*\.iOS-(\d+)-(\d+)", runtime)
+              if match:
+                  version = tuple(int(n) for n in match.groups())
+                  phones += [(version, d["udid"]) for d in devices if d["name"].startswith("iPhone")]
+          print(max(phones)[1])')
+          echo "SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
+          xcrun simctl list devices | grep "$SIMULATOR_ID"
+
+      - name: Run Swift package tests
+        # xcodebuild prefers the example .xcodeproj over Package.swift, so test the package from a copy without it
+        run: |
+          PACKAGE_DIR="$RUNNER_TEMP/package"
+          mkdir -p "$PACKAGE_DIR"
+          cp -R Package.swift TOReachability Tests "$PACKAGE_DIR/"
+          cd "$PACKAGE_DIR"
+          xcodebuild -scheme TOReachability -destination "id=$SIMULATOR_ID" test
+
+      - name: Run Swift package tests on macOS
+        run: swift test
+
+      - name: Build Swift package for tvOS
+        run: |
+          cd "$RUNNER_TEMP/package"
+          xcodebuild -scheme TOReachability -destination "generic/platform=tvOS Simulator" build
+
+      - name: Build iOS example app
+        run: xcodebuild -project TOReachabilityExample.xcodeproj -scheme "TOReachabilityExample (iOS + Mac Catalyst)" -destination "id=$SIMULATOR_ID" CODE_SIGNING_ALLOWED=NO build
+
+      - name: Build tvOS example app
+        run: xcodebuild -project TOReachabilityExample.xcodeproj -scheme "TOReachabilityExample (tvOS)" -destination "generic/platform=tvOS Simulator" CODE_SIGNING_ALLOWED=NO build
