@@ -172,6 +172,59 @@
     [self waitForExpectations:@[self.delegateExpectation] timeout:1.0f];
 }
 
+#pragma mark - Helpers
+
+/// Lets the main queue run for the given time, so any pending callbacks have a chance to arrive.
+- (void)waitForMainQueueWithTimeout:(NSTimeInterval)timeout
+{
+    XCTestExpectation *expectation = [[XCTestExpectation alloc] initWithDescription:@"Main queue drained"];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [expectation fulfill];
+    });
+    [self waitForExpectations:@[expectation] timeout:timeout + 5.0];
+}
+
+#pragma mark - Lifecycle
+
+- (void)testNoCallbacksAfterStop
+{
+    TOReachability *reachability = [TOReachability new];
+    __block NSInteger callCount = 0;
+    reachability.statusChangedHandler = ^(TOReachability *reachability,
+                                          TOReachabilityStatus newStatus,
+                                          TOReachabilityStatus oldStatus) {
+        callCount++;
+    };
+
+    [reachability start];
+    [reachability stop];
+    [self waitForMainQueueWithTimeout:0.5];
+
+    XCTAssertEqual(callCount, 0);
+    XCTAssertFalse(reachability.running);
+    XCTAssertEqual(reachability.status, TOReachabilityStatusNotAvailable);
+}
+
+- (void)testStartingTwiceDeliversOneInitialStatus
+{
+    TOReachability *reachability = [TOReachability new];
+    __block NSInteger callCount = 0;
+    reachability.statusChangedHandler = ^(TOReachability *reachability,
+                                          TOReachabilityStatus newStatus,
+                                          TOReachabilityStatus oldStatus) {
+        callCount++;
+    };
+
+    [reachability start];
+    [reachability start];
+    [self waitForMainQueueWithTimeout:0.5];
+
+    XCTAssertEqual(callCount, 1);
+    XCTAssertTrue(reachability.running);
+}
+
+#pragma mark - TOReachabilityDelegate
+
 - (void)reachability:(TOReachability *)reachability didChangeStatusTo:(TOReachabilityStatus)status fromStatus:(TOReachabilityStatus)fromStatus
 {
     [self.delegateExpectation fulfill];

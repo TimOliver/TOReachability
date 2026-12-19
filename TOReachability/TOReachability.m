@@ -44,6 +44,7 @@ NSString *TOReachabilityStatusChangedNotification = @"TOReachabilityStatusChange
 
 static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkReachabilityFlags flags, void *info) {
     TOReachability *const reachability = (__bridge TOReachability *)info;
+    if (!reachability.running) { return; }
     [reachability _flagsDidChange:flags];
 }
 
@@ -56,6 +57,7 @@ static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
     SCNetworkReachabilityRef _reachabilityRef;
     os_unfair_lock _lock;
     dispatch_queue_t _queue;
+    NSUInteger _generation;
 }
 
 #pragma mark - Object Creation -
@@ -155,9 +157,17 @@ static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
     [self _performWithLock:^(TOReachability *strongSelf) {
         strongSelf->_running = YES;
         strongSelf->_queue = queue;
+        const NSUInteger generation = ++strongSelf->_generation;
 
-        // Perform an initial update in case one isn't called automatically
+        // Perform an initial update in case one isn't called automatically,
+        // unless we were stopped or restarted before it could run
         dispatch_async(strongSelf->_queue, ^{
+            __block BOOL isCurrent = NO;
+            [strongSelf _performWithLock:^(TOReachability *innerSelf) {
+                isCurrent = innerSelf->_running && innerSelf->_generation == generation;
+            }];
+            if (!isCurrent) { return; }
+
             SCNetworkReachabilityFlags flags = 0;
             SCNetworkReachabilityGetFlags(strongSelf->_reachabilityRef, &flags);
             [strongSelf _flagsDidChange:flags];
@@ -173,6 +183,7 @@ static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
     [self _performWithLock:^(TOReachability *strongSelf) {
         strongSelf->_running = NO;
         strongSelf->_queue = NULL;
+        strongSelf->_generation++;
         strongSelf->_status = TOReachabilityStatusNotAvailable;
     }];
 }
@@ -301,7 +312,7 @@ static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
         flags |= kSCNetworkReachabilityFlagsIsWWAN;
     }
 #endif
-    TOReachabilityCallback(_reachabilityRef, flags, (__bridge void *)(self));
+    [self _flagsDidChange:flags];
 }
 
 @end
