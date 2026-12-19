@@ -236,8 +236,9 @@ static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
     // Update the delegate with the status change
     [_delegate reachability:self didChangeStatusTo:toStatus fromStatus:fromStatus];
 
-    // Update any available listeners with the status change
-    for (id<TOReachabilityDelegate> listener in _listeners) {
+    // Update any available listeners with the status change.
+    // Iterate a snapshot so listeners may add or remove listeners from inside their callback.
+    for (id<TOReachabilityDelegate> listener in self.listeners) {
         [listener reachability:self didChangeStatusTo:toStatus fromStatus:fromStatus];
     }
 

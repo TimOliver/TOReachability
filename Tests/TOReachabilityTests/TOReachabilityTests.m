@@ -12,6 +12,21 @@
 - (void)_triggerCallbackWithCellular:(BOOL)cellular wifi:(BOOL)wifi;
 @end
 
+/// A listener that unsubscribes itself the first time it is told about a change.
+@interface TOReachabilitySelfRemovingListener : NSObject <TOReachabilityDelegate>
+@property (nonatomic, assign) NSInteger callCount;
+@end
+
+@implementation TOReachabilitySelfRemovingListener
+- (void)reachability:(TOReachability *)reachability didChangeStatusTo:(TOReachabilityStatus)status fromStatus:(TOReachabilityStatus)fromStatus
+{
+    self.callCount++;
+    [reachability removeListener:self];
+}
+@end
+
+// -------------------------------------------------------------
+
 @interface TOReachabilityTests : XCTestCase <TOReachabilityDelegate>
 
 @property (nonatomic, strong) XCTestExpectation *delegateExpectation;
@@ -221,6 +236,19 @@
 
     XCTAssertEqual(callCount, 1);
     XCTAssertTrue(reachability.running);
+}
+
+#pragma mark - Listeners
+
+- (void)testListenerCanRemoveItselfDuringCallback
+{
+    TOReachability *reachability = [TOReachability new];
+    TOReachabilitySelfRemovingListener *listener = [TOReachabilitySelfRemovingListener new];
+    [reachability addListener:listener];
+
+    XCTAssertNoThrow([reachability _triggerCallbackWithCellular:NO wifi:YES]);
+    XCTAssertEqual(listener.callCount, 1);
+    XCTAssertEqual(reachability.listeners.count, 0);
 }
 
 #pragma mark - TOReachabilityDelegate
