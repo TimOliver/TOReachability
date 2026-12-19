@@ -64,7 +64,11 @@ NS_SWIFT_NAME(Reachability)
 @property (nonatomic, readonly) BOOL reachable NS_SWIFT_NAME(isReachable);
 
 /// A convenience property for checking there is an active local connection (ie, only a WiFi or Ethernet connection)
-@property (nonatomic, readonly) BOOL reachableOnLocalNetwork NS_SWIFT_NAME(isReachableOnLocalNetowrk);
+@property (nonatomic, readonly) BOOL reachableOnLocalNetwork NS_SWIFT_NAME(isReachableOnLocalNetwork);
+
+/// The original, misspelled Swift name for `isReachableOnLocalNetwork`, kept so existing code still compiles.
+@property (nonatomic, readonly) BOOL reachableOnLocalNetowrk NS_SWIFT_NAME(isReachableOnLocalNetowrk)
+    __attribute__((deprecated("Misspelled. Use isReachableOnLocalNetwork (Swift) or reachableOnLocalNetwork (Objective-C).")));
 
 /// A convenience property for checking there is an active cellular connection, but isn't on Ethernet or WiFi.
 @property (nonatomic, readonly) BOOL reachableOnCellular NS_SWIFT_NAME(isReachableOnCellular);

@@ -35,4 +35,13 @@ class ReachabilityTests: XCTestCase {
 
         wait(for: [expectation], timeout: 1.0)
     }
+
+    func testSwiftConvenienceProperties() throws {
+        let reachability = Reachability()
+        XCTAssertFalse(reachability.isRunning)
+        XCTAssertFalse(reachability.isReachable)
+        XCTAssertFalse(reachability.isReachableOnLocalNetwork)
+        XCTAssertFalse(reachability.isReachableOnCellular)
+        XCTAssertEqual(reachability.status, .notAvailable)
+    }
 }

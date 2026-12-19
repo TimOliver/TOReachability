@@ -341,6 +341,10 @@ static BOOL TOReachabilityPathIsReachable(nw_path_t path) {
     return status == TOReachabilityStatusAvailableOnLocalNetwork;
 }
 
+- (BOOL)reachableOnLocalNetowrk {
+    return self.reachableOnLocalNetwork;
+}
+
 - (BOOL)reachableOnCellular {
     const TOReachabilityStatus status = self.status;
     return status == TOReachabilityStatusAvailableOnCellular;
