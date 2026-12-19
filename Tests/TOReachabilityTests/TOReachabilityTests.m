@@ -1,21 +1,15 @@
 //
-//  TOReachabilityExampleTests.m
-//  TOReachabilityExampleTests
+//  TOReachabilityTests.m
 //
-//  Created by Tim Oliver on 23/2/19.
-//  Copyright © 2019 Tim Oliver. All rights reserved.
+//  Copyright 2019-2026 Timothy Oliver. All rights reserved.
 //
 
 #import <XCTest/XCTest.h>
-#import <SystemConfiguration/SystemConfiguration.h>
+@import TOReachability;
 
-#import "TOReachability.h"
-
-@interface TOReachability (Tests)
-
-- (TOReachabilityStatus)_reachabilityStatusForFlags:(SCNetworkReachabilityFlags)flags;
+// Internal hooks used to simulate network changes without relying on the machine's real network state.
+@interface TOReachability (Testing)
 - (void)_triggerCallbackWithCellular:(BOOL)cellular wifi:(BOOL)wifi;
-
 @end
 
 @interface TOReachabilityTests : XCTestCase <TOReachabilityDelegate>

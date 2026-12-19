@@ -32,6 +32,7 @@
 		22A3D6CD2A0F5BC2006ADBCA /* TOReachability.h in Headers */ = {isa = PBXBuildFile; fileRef = 2250F8922236D2920074BD3A /* TOReachability.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		22A3D6D02A0F5BE4006ADBCA /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6CF2A0F5BE4006ADBCA /* SystemConfiguration.framework */; platformFilters = (ios, maccatalyst, macos, tvos, ); };
 		22A3D6D22A0F5BEB006ADBCA /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6D12A0F5BEB006ADBCA /* CoreFoundation.framework */; };
+		22F1A0012D00000100ABCDEF /* TOReachability.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6C02A0F44C1006ADBCA /* TOReachability.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -90,8 +91,7 @@
 		221B1F0D2221575500975533 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		221B1F0E2221575500975533 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		221B1F142221575500975533 /* TOReachabilityExampleTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TOReachabilityExampleTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		221B1F182221575500975533 /* TOReachabilityTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TOReachabilityTests.m; sourceTree = "<group>"; };
-		221B1F1A2221575500975533 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		221B1F182221575500975533 /* TOReachabilityTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TOReachabilityTests/TOReachabilityTests.m; sourceTree = "<group>"; };
 		22269A242A0F770900104EC0 /* TOReachabilityExample (tvOS).app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TOReachabilityExample (tvOS).app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		22269A2D2A0F770900104EC0 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		22269A322A0F770A00104EC0 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
@@ -101,8 +101,7 @@
 		2250F8922236D2920074BD3A /* TOReachability.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TOReachability.h; sourceTree = "<group>"; };
 		2250F8932236D2920074BD3A /* TOReachability.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TOReachability.m; sourceTree = "<group>"; };
 		2250F8982236D2A70074BD3A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		2258DEC5223013BB00298AF0 /* TOReachabilityTests-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "TOReachabilityTests-Bridging-Header.h"; sourceTree = "<group>"; };
-		2258DEC6223013BB00298AF0 /* ReachabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReachabilityTests.swift; sourceTree = "<group>"; };
+		2258DEC6223013BB00298AF0 /* ReachabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TOReachabilitySwiftTests/ReachabilityTests.swift; sourceTree = "<group>"; };
 		22A3D6C02A0F44C1006ADBCA /* TOReachability.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = TOReachability.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		22A3D6CB2A0F5734006ADBCA /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		22A3D6CF2A0F5BE4006ADBCA /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX13.3.sdk/System/Library/Frameworks/SystemConfiguration.framework; sourceTree = DEVELOPER_DIR; };
@@ -123,6 +122,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				22F1A0012D00000100ABCDEF /* TOReachability.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -197,10 +197,9 @@
 			children = (
 				2258DEC6223013BB00298AF0 /* ReachabilityTests.swift */,
 				221B1F182221575500975533 /* TOReachabilityTests.m */,
-				2258DEC5223013BB00298AF0 /* TOReachabilityTests-Bridging-Header.h */,
-				221B1F1A2221575500975533 /* Info.plist */,
 			);
-			path = TOReachabilityTests;
+			name = TOReachabilityTests;
+			path = Tests;
 			sourceTree = "<group>";
 		};
 		22269A252A0F770900104EC0 /* TOReachabilityExample (tvOS) */ = {
@@ -674,7 +673,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 6LF3GMKZAB;
-				INFOPLIST_FILE = TOReachabilityTests/Info.plist;
+				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 13.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -686,7 +685,6 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
-				SWIFT_OBJC_BRIDGING_HEADER = "TOReachabilityTests/TOReachabilityTests-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -701,7 +699,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 6LF3GMKZAB;
-				INFOPLIST_FILE = TOReachabilityTests/Info.plist;
+				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 13.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -713,7 +711,6 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
-				SWIFT_OBJC_BRIDGING_HEADER = "TOReachabilityTests/TOReachabilityTests-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TOReachabilityExample (iOS).app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TOReachabilityExample (iOS)";

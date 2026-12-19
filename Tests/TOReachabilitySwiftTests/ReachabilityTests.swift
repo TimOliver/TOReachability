@@ -1,13 +1,11 @@
 //
 //  ReachabilityTests.swift
-//  TOReachabilityExampleTests
 //
-//  Created by Tim Oliver on 6/3/19.
-//  Copyright © 2019 Tim Oliver. All rights reserved.
+//  Copyright 2019-2026 Timothy Oliver. All rights reserved.
 //
 
 import XCTest
-@testable import TOReachability
+import TOReachability
 
 
 class ReachabilityTests: XCTestCase {
