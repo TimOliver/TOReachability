@@ -20,9 +20,7 @@
 //  WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 //  IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-#import <arpa/inet.h>
-#import <SystemConfiguration/SystemConfiguration.h>
-#import <CoreFoundation/CoreFoundation.h>
+#import <Network/Network.h>
 #import <os/lock.h>
 
 #import "TOReachability.h"
@@ -35,28 +33,15 @@ NSString *TOReachabilityStatusChangedNotification = @"TOReachabilityStatusChange
 
 // -------------------------------------------------------------
 
-@interface TOReachability ()
-@property (nonatomic, readonly) SCNetworkReachabilityFlags flags;
-- (void)_flagsDidChange:(SCNetworkReachabilityFlags)flags TO_REACHABILITY_OBJC_DIRECT;
-@end
-
-// -------------------------------------------------------------
-
-static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkReachabilityFlags flags, void *info) {
-    TOReachability *const reachability = (__bridge TOReachability *)info;
-    if (!reachability.running) { return; }
-    [reachability _flagsDidChange:flags];
-}
-
-// -------------------------------------------------------------
-
 @implementation TOReachability {
     BOOL _running;
     TOReachabilityStatus _status;
+    BOOL _hasDeliveredStatus;
     NSHashTable *_listeners;
-    SCNetworkReachabilityRef _reachabilityRef;
+    NSString *_hostName;
+    nw_path_monitor_t _monitor;
+    nw_connection_t _hostConnection;
     os_unfair_lock _lock;
-    dispatch_queue_t _queue;
     NSUInteger _generation;
 }
 
@@ -64,56 +49,34 @@ static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
 
 + (instancetype)sharedReachability {
     static dispatch_once_t onceToken;
-    static TOReachability *_sharedReachabilty;
+    static TOReachability *_sharedReachability;
     dispatch_once(&onceToken, ^{
-        _sharedReachabilty = [TOReachability new];
-        _sharedReachabilty.broadcastsNotifications = YES;
+        _sharedReachability = [TOReachability new];
+        _sharedReachability.broadcastsNotifications = YES;
     });
-    return _sharedReachabilty;
+    return _sharedReachability;
 }
 
 - (instancetype)init {
-    struct sockaddr_in zeroAddress;
-    bzero(&zeroAddress, sizeof(zeroAddress));
-    zeroAddress.sin_len = sizeof(zeroAddress);
-    zeroAddress.sin_family = AF_INET;
-
-    // Create a new reachability reference using a zero address
-    const SCNetworkReachabilityRef reachabilityRef = SCNetworkReachabilityCreateWithAddress(kCFAllocatorDefault,
-                                                                                      (const struct sockaddr *)&zeroAddress);
-    if (reachabilityRef == NULL) { return nil; }
-    if (self = [self initWithReachabilityRef:reachabilityRef]) { }
-    CFRelease(reachabilityRef);
+    if (self = [super init]) {
+        _lock = OS_UNFAIR_LOCK_INIT;
+        _running = NO;
+        _status = TOReachabilityStatusNotAvailable;
+    }
     return self;
 }
 
 - (nullable instancetype)initWithHostName:(NSString *)hostName {
-    // Create a reachability object wuth the provided host name
-    const SCNetworkReachabilityRef reachabilityRef = SCNetworkReachabilityCreateWithName(NULL, hostName.UTF8String);
-    if (reachabilityRef == NULL) { return nil; }
-    if (self = [self initWithReachabilityRef:reachabilityRef]) { }
-    CFRelease(reachabilityRef);
-    return self;
-}
-
-- (instancetype)initWithReachabilityRef:(SCNetworkReachabilityRef)reachabilityRef {
-    if (self = [super init]) {
-        _lock = OS_UNFAIR_LOCK_INIT;
-        _reachabilityRef = reachabilityRef;
-        _running = NO;
-        _status = TOReachabilityStatusNotAvailable;
-        CFRetain(_reachabilityRef);
+    if (hostName.length == 0) { return nil; }
+    if (self = [self init]) {
+        _hostName = [hostName copy];
     }
     return self;
 }
 
 - (void)dealloc {
-    SCNetworkReachabilitySetCallback(_reachabilityRef, NULL, NULL);
-    SCNetworkReachabilitySetDispatchQueue(_reachabilityRef, NULL);
-    [_listeners removeAllObjects];
-    if (_reachabilityRef != NULL) {
-        CFRelease(_reachabilityRef);
-    }
+    if (_monitor) { nw_path_monitor_cancel(_monitor); }
+    if (_hostConnection) { nw_connection_cancel(_hostConnection); }
 }
 
 #pragma mark - Broadcast Status Handling -
@@ -142,96 +105,184 @@ static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
 - (BOOL)startOnQueue:(dispatch_queue_t)queue {
     [self stop];
 
-    SCNetworkReachabilityContext context = {
-        0, (__bridge void *)(self), NULL, NULL, NULL
-    };
+    // The monitor reports on the queue we were given, so every callback is delivered there.
+    nw_path_monitor_t monitor = nw_path_monitor_create();
+    nw_path_monitor_set_queue(monitor, queue);
 
-    // Start the queue running
-    const BOOL callbackWasSet = SCNetworkReachabilitySetCallback(_reachabilityRef, TOReachabilityCallback, &context);
-    const BOOL queueWasSet = SCNetworkReachabilitySetDispatchQueue(_reachabilityRef, queue);
-    if (!callbackWasSet || !queueWasSet) {
-        return NO;
-    }
-
-    // Update our internal state that we're running
+    __block NSUInteger generation = 0;
     [self _performWithLock:^(TOReachability *strongSelf) {
         strongSelf->_running = YES;
-        strongSelf->_queue = queue;
-        const NSUInteger generation = ++strongSelf->_generation;
-
-        // Perform an initial update in case one isn't called automatically,
-        // unless we were stopped or restarted before it could run
-        dispatch_async(strongSelf->_queue, ^{
-            __block BOOL isCurrent = NO;
-            [strongSelf _performWithLock:^(TOReachability *innerSelf) {
-                isCurrent = innerSelf->_running && innerSelf->_generation == generation;
-            }];
-            if (!isCurrent) { return; }
-
-            SCNetworkReachabilityFlags flags = 0;
-            SCNetworkReachabilityGetFlags(strongSelf->_reachabilityRef, &flags);
-            [strongSelf _flagsDidChange:flags];
-        });
+        strongSelf->_hasDeliveredStatus = NO;
+        strongSelf->_monitor = monitor;
+        generation = ++strongSelf->_generation;
     }];
 
+    // Capture self weakly, since the monitor (which we own) retains this handler
+    __weak __typeof(self) weakSelf = self;
+    nw_path_monitor_set_update_handler(monitor, ^(nw_path_t path) {
+        [weakSelf _pathDidUpdate:path queue:queue generation:generation];
+    });
+
+    // The monitor always reports the current path once it starts, which is our initial update
+    nw_path_monitor_start(monitor);
     return YES;
 }
 
 - (void)stop {
-    SCNetworkReachabilitySetCallback(_reachabilityRef, NULL, NULL);
-    SCNetworkReachabilitySetDispatchQueue(_reachabilityRef, NULL);
+    __block nw_path_monitor_t monitor = nil;
+    __block nw_connection_t hostConnection = nil;
     [self _performWithLock:^(TOReachability *strongSelf) {
+        monitor = strongSelf->_monitor;
+        hostConnection = strongSelf->_hostConnection;
+        strongSelf->_monitor = nil;
+        strongSelf->_hostConnection = nil;
         strongSelf->_running = NO;
-        strongSelf->_queue = NULL;
-        strongSelf->_generation++;
         strongSelf->_status = TOReachabilityStatusNotAvailable;
+        strongSelf->_generation++;
     }];
+
+    if (monitor) { nw_path_monitor_cancel(monitor); }
+    if (hostConnection) { nw_connection_cancel(hostConnection); }
+}
+
+#pragma mark - Path Handling -
+
+- (void)_pathDidUpdate:(nw_path_t)path queue:(dispatch_queue_t)queue generation:(NSUInteger)generation TO_REACHABILITY_OBJC_DIRECT {
+    // Monitoring the device in general just needs the system-wide path
+    if (_hostName == nil || !TOReachabilityPathIsReachable(path)) {
+        [self _cancelHostConnectionForGeneration:generation];
+        [self _updateStatus:[self _statusForPath:path] generation:generation];
+        return;
+    }
+
+    // For a specific host, resolve it and find the route that would be used to reach it.
+    // This mirrors what SCNetworkReachability did for host names: it looks up the host, but sends no traffic to it.
+    [self _checkHostReachabilityOnQueue:queue generation:generation];
+}
+
+- (void)_checkHostReachabilityOnQueue:(dispatch_queue_t)queue generation:(NSUInteger)generation TO_REACHABILITY_OBJC_DIRECT {
+    // A UDP connection only resolves the host and picks a route when started; no packets are sent to the host.
+    nw_endpoint_t endpoint = nw_endpoint_create_host(_hostName.UTF8String, "443");
+    nw_parameters_t parameters = nw_parameters_create_secure_udp(NW_PARAMETERS_DISABLE_PROTOCOL,
+                                                                 NW_PARAMETERS_DEFAULT_CONFIGURATION);
+    nw_connection_t connection = nw_connection_create(endpoint, parameters);
+    nw_connection_set_queue(connection, queue);
+
+    __block BOOL isCurrent = NO;
+    __block nw_connection_t previousConnection = nil;
+    [self _performWithLock:^(TOReachability *strongSelf) {
+        isCurrent = (strongSelf->_generation == generation);
+        if (!isCurrent) { return; }
+        previousConnection = strongSelf->_hostConnection;
+        strongSelf->_hostConnection = connection;
+    }];
+    if (previousConnection) { nw_connection_cancel(previousConnection); }
+    if (!isCurrent) { return; }
+
+    // The connection retains this handler until it is cancelled, which always happens once it settles, or on stop.
+    __weak __typeof(self) weakSelf = self;
+    nw_connection_set_state_changed_handler(connection, ^(nw_connection_state_t state, nw_error_t error) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (strongSelf == nil) {
+            nw_connection_cancel(connection);
+            return;
+        }
+
+        switch (state) {
+            case nw_connection_state_ready: {
+                // The host resolved and there is a route to it. Report the interface that route uses.
+                nw_path_t path = nw_connection_copy_current_path(connection);
+                [strongSelf _hostConnection:connection didSettleWithStatus:[strongSelf _statusForPath:path] generation:generation];
+                break;
+            }
+            case nw_connection_state_waiting:
+            case nw_connection_state_failed:
+                // The host couldn't be resolved, or there is no route to it
+                [strongSelf _hostConnection:connection didSettleWithStatus:TOReachabilityStatusNotAvailable generation:generation];
+                break;
+            default:
+                break;
+        }
+    });
+    nw_connection_start(connection);
+}
+
+- (void)_hostConnection:(nw_connection_t)connection didSettleWithStatus:(TOReachabilityStatus)status generation:(NSUInteger)generation TO_REACHABILITY_OBJC_DIRECT {
+    // We only needed the connection to find the route, so it can go now.
+    nw_connection_cancel(connection);
+
+    __block BOOL isCurrent = NO;
+    [self _performWithLock:^(TOReachability *strongSelf) {
+        isCurrent = (strongSelf->_hostConnection == connection);
+        if (isCurrent) { strongSelf->_hostConnection = nil; }
+    }];
+    if (!isCurrent) { return; }
+
+    [self _updateStatus:status generation:generation];
+}
+
+- (void)_cancelHostConnectionForGeneration:(NSUInteger)generation TO_REACHABILITY_OBJC_DIRECT {
+    __block nw_connection_t connection = nil;
+    [self _performWithLock:^(TOReachability *strongSelf) {
+        if (strongSelf->_generation != generation) { return; }
+        connection = strongSelf->_hostConnection;
+        strongSelf->_hostConnection = nil;
+    }];
+    if (connection) { nw_connection_cancel(connection); }
 }
 
 #pragma mark - Reachability State Tracking -
 
-- (TOReachabilityStatus)_reachabilityStatusForFlags:(SCNetworkReachabilityFlags)flags TO_REACHABILITY_OBJC_DIRECT {
-    // Parse the current flags to determine our current connectivity state
-    // This is the same logic from Apple's Reachability example, but derived from Alamofire's
-    // reachability manager object which condenses it down to a much more succinct check.
-    // https://github.com/Alamofire/Alamofire/blob/master/Source/NetworkReachabilityManager.swift
-    const BOOL isReachable = (flags & kSCNetworkReachabilityFlagsReachable) != 0;
-    const BOOL isConnectionRequired = (flags & kSCNetworkReachabilityFlagsConnectionRequired) != 0;
-    const BOOL canConnectAutomatically = (flags & kSCNetworkReachabilityFlagsConnectionOnDemand) != 0 ||
-                                         (flags & kSCNetworkReachabilityFlagsConnectionOnTraffic) != 0;
-    const BOOL canConnectWithoutUserInteraction = canConnectAutomatically &&
-                                                    (flags & kSCNetworkReachabilityFlagsInterventionRequired) == 0;
-    const BOOL isActuallyReachable = isReachable && (!isConnectionRequired || canConnectWithoutUserInteraction);
+static BOOL TOReachabilityPathIsReachable(nw_path_t path) {
+    // 'Satisfiable' means a connection attempt would bring a network up (eg, VPN On Demand),
+    // which SCNetworkReachability also treated as reachable.
+    const nw_path_status_t status = nw_path_get_status(path);
+    return (status == nw_path_status_satisfied || status == nw_path_status_satisfiable);
+}
 
-    // Only perform the WWAN check on devices with embedded celluar modems (ie iPhone and iPad)
+- (TOReachabilityStatus)_statusForPath:(nw_path_t)path TO_REACHABILITY_OBJC_DIRECT {
+    const BOOL isReachable = TOReachabilityPathIsReachable(path);
+    const BOOL usesLocalNetwork = nw_path_uses_interface_type(path, nw_interface_type_wifi) ||
+                                  nw_path_uses_interface_type(path, nw_interface_type_wired);
+    const BOOL usesCellular = nw_path_uses_interface_type(path, nw_interface_type_cellular);
+    return [self _statusForReachable:isReachable usesLocalNetwork:usesLocalNetwork usesCellular:usesCellular];
+}
+
+- (TOReachabilityStatus)_statusForReachable:(BOOL)isReachable
+                           usesLocalNetwork:(BOOL)usesLocalNetwork
+                               usesCellular:(BOOL)usesCellular TO_REACHABILITY_OBJC_DIRECT {
+    if (!isReachable) { return TOReachabilityStatusNotAvailable; }
+
+    // Only perform the cellular check on devices with embedded cellular modems (ie iPhone and iPad).
+    // Wi-Fi and Ethernet take priority, since the system prefers them over cellular when both are up.
+    // Other interfaces (eg, a VPN tunnel or loopback) count as a local connection, unless they run over cellular.
 #if (TARGET_OS_OSX || TARGET_OS_MACCATALYST || TARGET_OS_TV || TARGET_OS_VISION)
-    const BOOL isWWAN = NO;
+    const BOOL isCellular = NO;
 #else
-    const BOOL isWWAN = (flags & kSCNetworkReachabilityFlagsIsWWAN) != 0;
+    const BOOL isCellular = usesCellular && !usesLocalNetwork;
 #endif
 
-    // Check if we're properly reachable, or if we're on WWAN, but we require a local connection
-    if (!isActuallyReachable || (isWWAN && _requiresLocalNetworkConnection)) {
+    // Check if we're on cellular, but we require a local connection
+    if (isCellular && self.requiresLocalNetworkConnection) {
         return TOReachabilityStatusNotAvailable;
     }
 
-    return isWWAN ? TOReachabilityStatusAvailableOnCellular : TOReachabilityStatusAvailableOnLocalNetwork;
+    return isCellular ? TOReachabilityStatusAvailableOnCellular : TOReachabilityStatusAvailableOnLocalNetwork;
 }
 
-- (void)_flagsDidChange:(SCNetworkReachabilityFlags)flags TO_REACHABILITY_OBJC_DIRECT {
-    // If provided flags were 0, try and refresh them
-    if (flags == 0) {
-        SCNetworkReachabilityGetFlags(_reachabilityRef, &flags);
-    }
-
-    // Update our internal status state
-    __block TOReachabilityStatus fromStatus = 0;
-    __block TOReachabilityStatus toStatus = 0;
+- (void)_updateStatus:(TOReachabilityStatus)toStatus generation:(NSUInteger)generation TO_REACHABILITY_OBJC_DIRECT {
+    // Update our internal status state, ignoring updates from a monitor that has since been stopped or restarted.
+    // The first update after starting is always delivered, and after that, only actual changes are.
+    __block TOReachabilityStatus fromStatus = TOReachabilityStatusNotAvailable;
+    __block BOOL shouldNotify = NO;
     [self _performWithLock:^(TOReachability *strongSelf) {
+        if (strongSelf->_generation != generation) { return; }
         fromStatus = strongSelf->_status;
-        toStatus = [self _reachabilityStatusForFlags:flags];
+        shouldNotify = (!strongSelf->_hasDeliveredStatus || fromStatus != toStatus);
+        strongSelf->_hasDeliveredStatus = YES;
         strongSelf->_status = toStatus;
     }];
+    if (!shouldNotify) { return; }
 
     // Update the delegate with the status change
     [_delegate reachability:self didChangeStatusTo:toStatus fromStatus:fromStatus];
@@ -255,12 +306,20 @@ static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
 
 #pragma mark - Public Accessors -
 
+- (BOOL)running {
+    __block BOOL running = NO;
+    [self _performWithLock:^(TOReachability *strongSelf) {
+        running = strongSelf->_running;
+    }];
+    return running;
+}
+
 - (NSArray<id<TOReachabilityDelegate>> *)listeners {
     __block NSArray *listeners = nil;
     [self _performWithLock:^(TOReachability *strongSelf) {
         listeners = strongSelf->_listeners.allObjects;
     }];
-    return listeners;
+    return listeners ?: @[];
 }
 
 - (TOReachabilityStatus)status {
@@ -289,31 +348,25 @@ static void TOReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
 
 #pragma mark - Thread Safety -
 
-- (void)_performWithLock:(void (^)(TOReachability *strongSelf))block TO_REACHABILITY_OBJC_DIRECT {
+- (void)_performWithLock:(void (NS_NOESCAPE ^)(TOReachability *strongSelf))block TO_REACHABILITY_OBJC_DIRECT {
     os_unfair_lock_lock(&_lock);
-    __weak __typeof(self) weakSelf = self;
-    void (^selfBlock)(void) = ^{
-        __strong __typeof(weakSelf) strongSelf = weakSelf;
-        if (strongSelf == nil) { return; }
-        block(strongSelf);
-    };
-    selfBlock();
+    block(self);
     os_unfair_lock_unlock(&_lock);
 }
 
 #pragma mark - Internal Testing -
 
-- (void)_triggerCallbackWithCellular:(BOOL)cellular wifi:(BOOL)wifi {
-    SCNetworkReachabilityFlags flags = kSCNetworkReachabilityFlagsReachable;
-    if (wifi) {
-        flags |= kSCNetworkReachabilityFlagsConnectionOnDemand;
-    }
-#if !TARGET_OS_OSX
-    if (cellular) {
-        flags |= kSCNetworkReachabilityFlagsIsWWAN;
-    }
-#endif
-    [self _flagsDidChange:flags];
+- (void)_simulatePathUpdateWithReachable:(BOOL)reachable
+                        usesLocalNetwork:(BOOL)usesLocalNetwork
+                            usesCellular:(BOOL)usesCellular {
+    __block NSUInteger generation = 0;
+    [self _performWithLock:^(TOReachability *strongSelf) {
+        generation = strongSelf->_generation;
+    }];
+    const TOReachabilityStatus status = [self _statusForReachable:reachable
+                                                 usesLocalNetwork:usesLocalNetwork
+                                                     usesCellular:usesCellular];
+    [self _updateStatus:status generation:generation];
 }
 
 @end

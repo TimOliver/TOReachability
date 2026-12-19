@@ -19,7 +19,7 @@ let package = Package(
             name: "TOReachability",
             path: "TOReachability",
             publicHeadersPath: ".",
-            linkerSettings: [.linkedFramework("SystemConfiguration")]
+            linkerSettings: [.linkedFramework("Network")]
         ),
         .testTarget(
             name: "TOReachabilityTests",

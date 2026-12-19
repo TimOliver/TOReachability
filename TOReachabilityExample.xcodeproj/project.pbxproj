@@ -29,8 +29,7 @@
 		22A3D6C72A0F44C1006ADBCA /* TOReachability.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6C02A0F44C1006ADBCA /* TOReachability.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		22A3D6CC2A0F5BBA006ADBCA /* TOReachability.m in Sources */ = {isa = PBXBuildFile; fileRef = 2250F8932236D2920074BD3A /* TOReachability.m */; };
 		22A3D6CD2A0F5BC2006ADBCA /* TOReachability.h in Headers */ = {isa = PBXBuildFile; fileRef = 2250F8922236D2920074BD3A /* TOReachability.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		22A3D6D02A0F5BE4006ADBCA /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6CF2A0F5BE4006ADBCA /* SystemConfiguration.framework */; platformFilters = (ios, maccatalyst, macos, tvos, ); };
-		22A3D6D22A0F5BEB006ADBCA /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6D12A0F5BEB006ADBCA /* CoreFoundation.framework */; };
+		22A3D6D02A0F5BE4006ADBCA /* Network.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6CF2A0F5BE4006ADBCA /* Network.framework */; };
 		22F1A0012D00000100ABCDEF /* TOReachability.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 22A3D6C02A0F44C1006ADBCA /* TOReachability.framework */; };
 /* End PBXBuildFile section */
 
@@ -101,8 +100,7 @@
 		2258DEC6223013BB00298AF0 /* ReachabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TOReachabilitySwiftTests/ReachabilityTests.swift; sourceTree = "<group>"; };
 		22A3D6C02A0F44C1006ADBCA /* TOReachability.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = TOReachability.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		22A3D6CB2A0F5734006ADBCA /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
-		22A3D6CF2A0F5BE4006ADBCA /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX13.3.sdk/System/Library/Frameworks/SystemConfiguration.framework; sourceTree = DEVELOPER_DIR; };
-		22A3D6D12A0F5BEB006ADBCA /* CoreFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreFoundation.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX13.3.sdk/System/Library/Frameworks/CoreFoundation.framework; sourceTree = DEVELOPER_DIR; };
+		22A3D6CF2A0F5BE4006ADBCA /* Network.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Network.framework; path = System/Library/Frameworks/Network.framework; sourceTree = SDKROOT; };
 		22A3D6D32A0F7041006ADBCA /* TOReachabilityExample.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TOReachabilityExample.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -135,8 +133,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				22A3D6D22A0F5BEB006ADBCA /* CoreFoundation.framework in Frameworks */,
-				22A3D6D02A0F5BE4006ADBCA /* SystemConfiguration.framework in Frameworks */,
+				22A3D6D02A0F5BE4006ADBCA /* Network.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -219,8 +216,7 @@
 		22A3D6CE2A0F5BE4006ADBCA /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				22A3D6D12A0F5BEB006ADBCA /* CoreFoundation.framework */,
-				22A3D6CF2A0F5BE4006ADBCA /* SystemConfiguration.framework */,
+				22A3D6CF2A0F5BE4006ADBCA /* Network.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";

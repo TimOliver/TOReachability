@@ -97,6 +97,7 @@ NS_SWIFT_NAME(Reachability)
 - (instancetype)init;
 
 /// Creates a new reachability object configured to detect that there is an active internet connection to an online host name.
+/// Whenever the network changes, the host name is looked up and the route to it is checked. No traffic is sent to the host itself.
 /// - Parameter hostName: The host name to target (must not include the scheme, eg 'https')
 - (nullable instancetype)initWithHostName:(NSString *)hostName NS_SWIFT_NAME(init(hostName:));
 
@@ -108,9 +109,11 @@ NS_SWIFT_NAME(Reachability)
 - (void)removeListener:(id<TOReachabilityDelegate>)listener;
 
 /// Start listening for reachability changes on the main queue.
+/// The current status is always reported once after starting. After that, callbacks are only made when the status changes.
 - (BOOL)start;
 
 /// Start listening for reachability changes on the specified dispatch queue.
+/// The delegate, listeners, block and notification are all called on this queue.
 - (BOOL)startOnQueue:(dispatch_queue_t)queue;
 
 /// Stop listening for reachability changes.
