@@ -161,6 +161,12 @@ static const BOOL TOReachabilityTestsSupportCellular = YES;
     XCTAssertTrue(shared.broadcastsNotifications);
 }
 
+- (void)testVersionSymbolsAreDefined
+{
+    XCTAssertGreaterThan(TOReachabilityVersionNumber, 0.0);
+    XCTAssertGreaterThan(strlen((const char *)TOReachabilityVersionString), 0);
+}
+
 #pragma mark - Lifecycle
 
 - (void)testNoCallbacksAfterStop

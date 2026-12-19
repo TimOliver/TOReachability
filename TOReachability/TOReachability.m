@@ -31,6 +31,13 @@
 
 NSString *TOReachabilityStatusChangedNotification = @"TOReachabilityStatusChangedNotification";
 
+// Xcode generates the version symbols declared in the header for the framework target.
+// Swift Package Manager doesn't, so define them here to match.
+#ifdef SWIFT_PACKAGE
+double TOReachabilityVersionNumber = 1.0;
+const unsigned char TOReachabilityVersionString[] = "@(#)PROGRAM:TOReachability  PROJECT:TOReachability-1\n";
+#endif
+
 // -------------------------------------------------------------
 
 @implementation TOReachability {
