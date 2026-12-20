@@ -39,11 +39,11 @@ In Xcode, choose **File > Add Package Dependencies…** and enter:
 https://github.com/TimOliver/TOReachability.git
 ```
 
-Or add it to your `Package.swift` (or pin it to the latest release with `from:`):
+Or add it to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/TimOliver/TOReachability.git", branch: "main")
+    .package(url: "https://github.com/TimOliver/TOReachability.git", from: "3.0.0")
 ]
 ```
 

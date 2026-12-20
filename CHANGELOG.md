@@ -1,4 +1,5 @@
-## Unreleased
+3.0.0 Release Notes (2026-12-20)
+=============================================================
 
 ### Added
 * Swift Package Manager support.
